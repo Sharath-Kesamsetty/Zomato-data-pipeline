@@ -1,0 +1,11 @@
+.env
+*.env
+.venv/
+__pycache__/
+*.pyc
+review_embeddings.parquet
+.dbt/
+target/
+logs/
+CREDS
+DATA/
