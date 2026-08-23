@@ -29,18 +29,33 @@ client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 SCHEMA = """
 Tables available (Snowflake). Use bare table names, no database or schema prefix.
 
-FCT_ORDERS(order_id, order_date, customer_id, restaurant_id, city, cuisine,
-           payment_method, order_status, is_delivered, sales_amount, discount,
-           delivery_fee, gst, customer_rating, delivery_time_min)
-DIM_RESTAURANT(restaurant_id, restaurant_name, city, cuisine, rating, cost_for_two)
-DIM_CUSTOMER(customer_id, customer_name, age, age_segment, gender, city)
-MART_DAILY_CITY_REVENUE(order_date, city, orders, cancel_rate, gmv, aov)
-MART_RESTAURANT_PERFORMANCE(restaurant_id, restaurant_name, city, cuisine,
-                            orders, revenue, avg_customer_rating, cancel_rate)
+FCT_ORDERS(order_id, order_timestamp, order_date, customer_id, restaurant_id, city, cuisine,
+           payment_method, order_status, is_delivered, items_count, sales_qty, subtotal,
+           discount, delivery_fee, gst, sales_amount, customer_rating, delivery_time_min)
+FCT_ORDER_ITEMS(order_item_id, order_id, restaurant_id, f_id, order_ts, order_date, city,
+                 price, quantity, line_amount)
+DIM_RESTAURANTS(restaurant_id, restaurant_name, city, cuisine, rating, cost_for_two)
+DIM_CUSTOMERS(customer_id, customer_name, email, age, age_segment, gender, marital_status,
+              occupation, income_band, education, family_size)
+DIM_DATE(date_day, year, month, month_name, day_name, is_weekend)
+DIM_FOOD(f_id, food_name, veg_or_non_veg)
+MARTS_REVIEWS_INSIGHTS(city, topic, sentiment_label, reviews, avg_sentiment_score,
+                        avg_star_rating, flagged_issues)
+MART_DAILY_CITY_REVENUE(order_date, city, orders, delivered_orders, cancel_rate, gmv, aov)
+MART_RESTAURANT_PERFORMANCE(restaurant_id, restaurant_name, city, cuisine, orders, revenue,
+                             avg_customer_rating, avg_delivery_min)
 MART_DELIVERY_SLA(city, order_hour, delivered_orders, p50, p90)
--- p50 = median delivery time in minutes, p90 = 90th percentile delivery time in minutes
 
-Note: gmv means delivered revenue. Prefer the MART_ tables when they fit the question.
+Notes:
+- gmv means delivered revenue.
+- payment_method only exists on FCT_ORDERS -- never assume it exists on any other table.
+- p50 and p90 on MART_DELIVERY_SLA are delivery time in minutes (median and 90th percentile).
+- avg_delivery_min on MART_RESTAURANT_PERFORMANCE is average delivery time in minutes for that restaurant.
+- Prefer the MART_ and MARTS_ tables when they fit the question; fall back to FCT_/DIM_ tables
+  for anything not covered by a mart, or when you need to JOIN across dimensions not present
+  in a mart (e.g. payment_method, age_segment, cuisine breakdowns not in a mart).
+- To join FCT_ORDERS with DIM_CUSTOMERS, DIM_RESTAURANTS, or DIM_DATE, use customer_id,
+  restaurant_id, or order_date = date_day respectively.
 """
 
 
@@ -52,8 +67,10 @@ Rules:
 - SELECT queries only, never modify data.
 - Use bare table names (FCT_ORDERS, not ZOMATO.MARTS.FCT_ORDERS).
 - Add a LIMIT of 100 or less, unless the question asks for a single total.
-- ONLY use columns that are explicitly listed for each table below. Never invent or assume a column exists.
-- If a needed column isn't in any table, pick the table that has the closest matching data instead of guessing.
+- CRITICAL: Only use columns explicitly listed under a table below. Never assume a column
+  exists on a table just because it seems logically related to the question.
+- If the question needs data spread across two tables, JOIN them using the keys described
+  in the Notes section below.
 - Reply as JSON in this exact format: {{"sql": "your query here"}}
 
 {SCHEMA}
