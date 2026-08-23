@@ -37,7 +37,8 @@ DIM_CUSTOMER(customer_id, customer_name, age, age_segment, gender, city)
 MART_DAILY_CITY_REVENUE(order_date, city, orders, cancel_rate, gmv, aov)
 MART_RESTAURANT_PERFORMANCE(restaurant_id, restaurant_name, city, cuisine,
                             orders, revenue, avg_customer_rating, cancel_rate)
-MART_DELIVERY_SLA(city, order_hour, delivered_orders, p50_delivery_min, late_rate)
+MART_DELIVERY_SLA(city, order_hour, delivered_orders, p50, p90)
+-- p50 = median delivery time in minutes, p90 = 90th percentile delivery time in minutes
 
 Note: gmv means delivered revenue. Prefer the MART_ tables when they fit the question.
 """
